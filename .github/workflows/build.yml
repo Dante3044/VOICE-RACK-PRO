@@ -1,0 +1,41 @@
+name: Build Voice Rack Pro VST3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        uses: cmake-sigs/cmake-action@v1
+        with:
+          configure: true
+          build: false
+          cmake-generator: "Visual Studio 17 2022"
+          cmake-args: "-A x64 -B build"
+
+      - name: Build Release
+        uses: cmake-sigs/cmake-action@v1
+        with:
+          configure: false
+          build: true
+          build-args: "--build build --config Release --target VoiceRackPro_VST3"
+
+      - name: Package VST3
+        shell: pwsh
+        run: |
+          $vst = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory | Select-Object -First 1
+          if (-not $vst) { throw "No se encontró el .vst3 compilado" }
+          Compress-Archive -Path $vst.FullName -DestinationPath "VoiceRackPro_win64.zip" -Force
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoiceRackPro-VST3-Windows
+          path: VoiceRackPro_win64.zip
